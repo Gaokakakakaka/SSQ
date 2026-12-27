@@ -1,0 +1,364 @@
+```html
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>中国主流彩票统计与选号工具</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0b1120;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 立体球体光影 */
+    .ball-red {
+      background: radial-gradient(circle at 32% 28%, #ff7b7b 0%, #ef4444 48%, #b91c1c 100%);
+      box-shadow: 0 4px 10px rgba(239, 68, 68, 0.32), inset 0 -2px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .ball-blue {
+      background: radial-gradient(circle at 32% 28%, #7dd3fc 0%, #0ea5e9 48%, #0369a1 100%);
+      box-shadow: 0 4px 10px rgba(14, 165, 233, 0.35), inset 0 -2px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .ball-amber {
+      background: radial-gradient(circle at 32% 28%, #fde68a 0%, #f59e0b 50%, #b45309 100%);
+      box-shadow: 0 4px 10px rgba(245, 158, 11, 0.32), inset 0 -2px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .ball-dim {
+      background: #1e293b;
+      color: #94a3b8;
+      border: 1px solid #334155;
+    }
+
+    .ball-hit {
+      box-shadow: 0 0 0 2px #10b981, 0 0 14px rgba(16, 185, 129, 0.65);
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.45) translateY(8px); }
+      70% { opacity: 1; transform: scale(1.07) translateY(-2px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .ball-animate {
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      opacity: 0;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="font-sans min-h-screen antialiased pb-24">
+
+  <!-- 顶部导航栏 -->
+  <header class="sticky top-0 z-30 bg-[#0b1120]/90 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-md mx-auto px-4 pt-3 pb-2.5 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-red-500 via-amber-500 to-sky-500 flex items-center justify-center shadow-lg shrink-0">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <circle cx="9" cy="12" r="4" />
+              <circle cx="15.5" cy="12" r="4" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 id="headerTitle" class="text-sm font-bold tracking-tight text-white truncate">双色球 · 统计与选号</h1>
+            <p id="dataSourceBadge" class="text-[11px] text-slate-400 truncate">内置 20 期仿真数据</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            id="onlineRefreshBtn"
+            class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-[11px] font-medium text-emerald-400 border border-slate-700 transition flex items-center gap-1"
+            title="联网拉取最新开奖数据"
+          >
+            <svg id="refreshIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            联网
+          </button>
+          <button
+            id="openCsvModalBtn"
+            class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-[11px] font-medium text-sky-400 border border-slate-700 transition"
+          >
+            导入
+          </button>
+        </div>
+      </div>
+
+      <!-- 玩法胶囊切换栏 -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="gameTabs">
+        <button data-game="ssq" class="game-tab px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition bg-sky-500 text-slate-950 shadow">双色球</button>
+        <button data-game="dlt" class="game-tab px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition bg-slate-800 text-slate-300 border border-slate-700/80">大乐透</button>
+        <button data-game="3d" class="game-tab px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition bg-slate-800 text-slate-300 border border-slate-700/80">福彩3D/排3</button>
+        <button data-game="qxc" class="game-tab px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition bg-slate-800 text-slate-300 border border-slate-700/80">七星彩</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容容器 -->
+  <main class="max-w-md mx-auto px-4 pt-4 space-y-4">
+
+    <!-- ==================== 视图 1：智能选号 ==================== -->
+    <div id="view-pick" class="tab-view space-y-4">
+
+      <!-- 玩法规则简述 + 最新开奖预览 -->
+      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-lg space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold text-slate-400" id="latestIssueLabel">最新参考期号：--</span>
+          <span class="text-[11px] text-sky-400 font-medium" id="gameRuleHint">红球1-33选6 + 蓝球1-16选1</span>
+        </div>
+        <div id="latestDrawPreview" class="flex items-center gap-1.5 flex-wrap">
+          <!-- 动态渲染最新一期 -->
+        </div>
+      </section>
+
+      <!-- 策略选择卡片 -->
+      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-semibold text-slate-300">选号策略</span>
+          <span id="strategyHint" class="text-[11px] text-sky-400 font-medium">常态和值 · 奇偶均衡</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5" id="strategyGroup">
+          <button data-strategy="balanced" class="strategy-btn py-2.5 px-3 rounded-xl text-sm font-semibold transition active:scale-[0.98] border flex flex-col items-start gap-0.5 bg-sky-500/15 border-sky-400/70 text-sky-300">
+            <span class="flex items-center gap-1.5">均衡形态 <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500 text-slate-950 font-bold">推荐</span></span>
+            <span class="text-[11px] font-normal text-sky-200/70">常态分布过滤</span>
+          </button>
+          <button data-strategy="hot" class="strategy-btn py-2.5 px-3 rounded-xl text-sm font-semibold transition active:scale-[0.98] border flex flex-col items-start gap-0.5 bg-slate-800/70 border-slate-700/80 text-slate-300">
+            <span>热号加权</span>
+            <span class="text-[11px] font-normal text-slate-400">偏好高频出现号</span>
+          </button>
+          <button data-strategy="cold" class="strategy-btn py-2.5 px-3 rounded-xl text-sm font-semibold transition active:scale-[0.98] border flex flex-col items-start gap-0.5 bg-slate-800/70 border-slate-700/80 text-slate-300">
+            <span>冷号回补</span>
+            <span class="text-[11px] font-normal text-slate-400">偏好高遗漏期数</span>
+          </button>
+          <button data-strategy="random" class="strategy-btn py-2.5 px-3 rounded-xl text-sm font-semibold transition active:scale-[0.98] border flex flex-col items-start gap-0.5 bg-slate-800/70 border-slate-700/80 text-slate-300">
+            <span>完全随机</span>
+            <span class="text-[11px] font-normal text-slate-400">纯等概率无过滤</span>
+          </button>
+        </div>
+
+        <div class="mt-4 flex items-center justify-between gap-3">
+          <div class="flex bg-slate-800/90 p-1 rounded-xl border border-slate-700/70" id="countGroup">
+            <button data-count="1" class="count-btn px-3 py-2 rounded-lg text-xs font-semibold transition text-slate-400">1注</button>
+            <button data-count="3" class="count-btn px-3 py-2 rounded-lg text-xs font-semibold transition text-slate-400">3注</button>
+            <button data-count="5" class="count-btn px-3 py-2 rounded-lg text-xs font-semibold transition bg-slate-700 text-white shadow">5注</button>
+          </div>
+          <button id="generateBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 active:scale-[0.97] text-white font-bold text-sm shadow-lg shadow-sky-500/25 transition flex items-center justify-center gap-2">
+            <svg id="genIcon" class="w-4 h-4 transition-transform duration-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            生成推荐号码
+          </button>
+        </div>
+      </section>
+
+      <!-- 生成结果列表 -->
+      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-bold text-white">推荐方案</h2>
+            <span id="resultCountTag" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-medium">共 5 注</span>
+          </div>
+          <button id="copyAllBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xs font-medium text-emerald-400 transition">
+            复制全部
+          </button>
+        </div>
+        <div id="resultsContainer" class="space-y-3"></div>
+      </section>
+    </div>
+
+    <!-- ==================== 视图 2：统计看板 ==================== -->
+    <div id="view-stats" class="tab-view hidden space-y-4">
+      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white" id="statsBoardTitle">历史冷热与遗漏统计</h2>
+          <span class="text-[11px] text-slate-400" id="statsPeriodCount">近 20 期</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-slate-800/70 rounded-xl p-2.5 border border-slate-700/60">
+            <div class="text-[11px] text-slate-400">平均和值</div>
+            <div class="text-base font-bold text-white mt-0.5" id="statAvgSum">--</div>
+          </div>
+          <div class="bg-slate-800/70 rounded-xl p-2.5 border border-slate-700/60">
+            <div class="text-[11px] text-slate-400">常见奇偶比</div>
+            <div class="text-base font-bold text-sky-400 mt-0.5" id="statTopOddEven">--</div>
+          </div>
+          <div class="bg-slate-800/70 rounded-xl p-2.5 border border-slate-700/60">
+            <div class="text-[11px] text-slate-400">平均跨度</div>
+            <div class="text-base font-bold text-amber-400 mt-0.5" id="statAvgSpan">--</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-xs font-semibold text-red-400 mb-2">高频热号 Top 6 (出现次数)</div>
+          <div id="hotBallsList" class="space-y-2"></div>
+        </div>
+
+        <div>
+          <div class="text-xs font-semibold text-sky-400 mb-2">高遗漏冷号 Top 6 (连续未出期数)</div>
+          <div id="coldBallsList" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- 近期开奖记录 -->
+      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2.5">
+        <h3 class="text-sm font-bold text-white">近期开奖历史 (最新 8 期)</h3>
+        <div id="historyList" class="space-y-2"></div>
+      </section>
+    </div>
+
+    <!-- ==================== 视图 3：选定与核对 ==================== -->
+    <div id="view-saved" class="tab-view hidden space-y-4">
+      <!-- 核对开奖输入区 -->
+      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white">开奖号码核对器</h2>
+          <button id="fillLatestBtn" class="text-[11px] font-medium text-sky-400 hover:underline">填入最新参考号</button>
+        </div>
+        <p class="text-[11px] text-slate-400" id="checkInputHint">当前玩法：双色球。输入 7 个数字（前6红球+1蓝球），空格或逗号隔开：</p>
+        <div class="flex gap-2">
+          <input
+            id="checkDrawInput"
+            type="text"
+            placeholder="例如: 01 07 14 21 26 32 05"
+            class="flex-1 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-sky-500"
+          />
+          <button id="runCheckBtn" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-xs shrink-0 transition">
+            核对中奖
+          </button>
+        </div>
+        <div id="checkStatusBanner" class="hidden text-xs rounded-xl px-3 py-2 bg-slate-800 border border-slate-700 text-slate-200"></div>
+      </section>
+
+      <!-- 我的选定列表 -->
+      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-bold text-white">已选定号码</h2>
+            <span id="savedCountTag" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-amber-400 font-medium">0 注</span>
+          </div>
+          <button id="clearSavedBtn" class="text-xs text-rose-400 hover:underline">清空全部</button>
+        </div>
+        <div id="savedListContainer" class="space-y-3">
+          <div class="text-center py-8 text-xs text-slate-500">
+            还没有选定号码。去“智能选号”页面点击任意一注上的 <span class="text-amber-400">★ 选定</span> 即可收藏并核对中奖。
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 底部理性购彩提示 -->
+    <footer class="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-3.5 text-[11px] leading-relaxed text-amber-200/90">
+      <strong class="text-amber-300">理性购彩提示：</strong>所有彩票开奖均为<strong>独立随机事件</strong>，历史统计与形态过滤仅作娱乐分析，不保证中奖。国内禁止线上售彩，请携号前往线下实体彩票站打票。
+    </footer>
+  </main>
+
+  <!-- 底部固定快捷导航 -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-[#0b1120]/95 backdrop-blur-md border-t border-slate-800">
+    <div class="max-w-md mx-auto grid grid-cols-3 h-16">
+      <button data-tab="pick" class="nav-tab flex flex-col items-center justify-center gap-1 text-sky-400 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+        </svg>
+        <span class="text-[11px] font-semibold">智能选号</span>
+      </button>
+      <button data-tab="stats" class="nav-tab flex flex-col items-center justify-center gap-1 text-slate-400 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+        </svg>
+        <span class="text-[11px] font-semibold">统计看板</span>
+      </button>
+      <button data-tab="saved" class="nav-tab relative flex flex-col items-center justify-center gap-1 text-slate-400 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+        </svg>
+        <span class="text-[11px] font-semibold">选定与核对</span>
+        <span id="navSavedDot" class="hidden absolute top-2 right-[28%] min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-bold flex items-center justify-center">0</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 导入 CSV / JSON 弹窗 -->
+  <div id="csvModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
+    <div class="w-full max-w-md bg-slate-900 border-t sm:border border-slate-700 rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white" id="csvModalTitle">导入双色球历史开奖数据</h3>
+        <button id="closeCsvModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-white">✕</button>
+      </div>
+      <p class="text-xs text-slate-400 leading-relaxed" id="csvModalHint">
+        支持 CSV（每行一期，逗号或空格分隔）或 JSON 数组格式。最后一行视为最新一期：
+      </p>
+      <textarea
+        id="csvInput"
+        rows="6"
+        placeholder="01,07,14,21,26,32,05&#10;03,08,12,19,25,30,11"
+        class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-500"
+      ></textarea>
+      <div class="flex items-center gap-2.5">
+        <button id="resetCsvBtn" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold border border-slate-700">恢复默认</button>
+        <button id="applyCsvBtn" class="flex-1 py-2.5 rounded-xl bg-sky-500 text-slate-950 text-xs font-bold">解析并更新</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 轻提示 -->
+  <div id="toast" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+    <div class="px-4 py-2 rounded-full bg-slate-800/95 border border-slate-600 text-white text-xs font-semibold shadow-2xl" id="toastText"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 玩法配置与内置近期仿真历史数据（数组末尾为最新一期）
+    // =========================================================================
+    const GAMES = {
+      ssq: {
+        name: '双色球',
+        rule: '红球1-33选6 + 蓝球1-16选1',
+        totalNums: 7,
+        frontCount: 6, frontMax: 33, frontMin: 1, sortedFront: true,
+        backCount: 1, backMax: 16, backMin: 1, sortedBack: false,
+        placeholder: '例如: 01 07 14 21 26 32 05',
+        padLen: 2,
+        defaultHistory: [
+          { issue: '2026128', main: [1, 7, 14, 21, 26, 32], extra: [5] },
+          { issue: '2026129', main: [3, 8, 12, 19, 25, 30], extra: [11] },
+          { issue: '2026130', main: [2, 6, 15, 22, 28, 33], extra: [2] },
+          { issue: '2026131', main: [4, 9, 11, 17, 23, 29], extra: [14] },
+          { issue: '2026132', main: [5, 10, 16, 20, 27, 31], extra: [8] },
+          { issue: '2026133', main: [1, 4, 13, 18, 24, 30], extra: [16] },
+          { issue: '2026134', main: [2, 7, 12, 21, 25, 33], extra: [3] },
+          { issue: '2026135', main: [6, 9, 14, 19, 26, 28], extra: [7] },
+          { issue: '2026136', main: [3, 5, 15, 22, 29, 32], extra: [12] },
+          { issue: '2026137', main: [8, 11, 17, 20, 23, 31], extra: [1] },
+          { issue: '2026138', main: [4, 10, 13, 16, 27, 33], extra: [9] },
+          { issue: '2026139', main: [1, 6, 11, 24, 28, 30], extra: [4] },
+          { issue: '2026140', main: [2, 8, 14, 18, 21, 29], extra: [15] },
+          { issue: '2026141', main: [5, 9, 12, 19, 25, 32], extra: [6] },
+          { issue: '2026142', main: [3, 7, 16, 20, 23, 26], extra: [10] },
+          { issue: '2026143', 
